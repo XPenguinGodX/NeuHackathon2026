@@ -1,0 +1,1 @@
+-- Intentionally empty: start with no sample or user posts.

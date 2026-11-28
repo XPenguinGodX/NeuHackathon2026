@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: unwritten
+      POSTGRES_USER: unwritten
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-demo-password}
+    volumes:
+      - campus-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U unwritten -d unwritten]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  rules:
+    build: ./services/rules
+    environment:
+      DATABASE_URL: postgres://unwritten:${POSTGRES_PASSWORD:-local-demo-password}@db:5432/unwritten?sslmode=disable
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    depends_on:
+      db:
+        condition: service_healthy
+  signals:
+    build: ./services/signals
+    environment:
+      DATABASE_URL: postgres://unwritten:${POSTGRES_PASSWORD:-local-demo-password}@db:5432/unwritten?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+      rules:
+        condition: service_healthy
+  gateway:
+    image: nginx:alpine
+    ports: ["8080:80"]
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      rules:
+        condition: service_healthy
+      signals:
+        condition: service_healthy
+volumes:
+  campus-data:
